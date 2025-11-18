@@ -1,6 +1,6 @@
 {
   "name": "signal-context",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A lightweight, robust protocol for passing reactive values (signals) between custom elements in the DOM, with strong support for nesting, code safety, clear errors, and ideal for learning or rapid development.",
   "type": "module",
   "main": "./src/signal-context.js",
