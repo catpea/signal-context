@@ -1,9 +1,14 @@
 import { Signal } from "./signal.js";
 
 /**
- * Utility: Resolve all signal names from data-attributes.
- * @param {HTMLElement} el
- * @returns {Array<string>}
+ * Extracts signal names from an element's data-* attributes.
+ *
+ * @param {HTMLElement} el - The element to extract signal names from.
+ * @returns {Array<string>} An array of signal names (the part after "data-").
+ *
+ * @example
+ * // <div data-user="alice" data-count="5"></div>
+ * dataSignalNames(div); // Returns ['user', 'count']
  */
 function dataSignalNames(el) {
   return Array.from(el.attributes)
@@ -11,15 +16,33 @@ function dataSignalNames(el) {
     .map(attr => attr.name.slice(5));
 }
 
+/**
+ * The event type used for signal context requests.
+ * @constant {string}
+ */
 const CONTEXT_EVENT = "context-request";
 
 /**
- * Event for requesting signals by name from nearest signal-context ancestor.
+ * A custom event for requesting signals from ancestor signal-context elements.
+ *
+ * This event bubbles up the DOM tree until it reaches a signal-context element
+ * that can provide the requested signal. If no context provides the signal,
+ * an error will be thrown.
+ *
+ * @extends Event
+ *
+ * @example
+ * const request = new SignalContextRequest('username', (signal) => {
+ *   console.log('Received signal:', signal.value);
+ * });
+ * element.dispatchEvent(request);
  */
 export class SignalContextRequest extends Event {
   /**
-   * @param {string} signalName
-   * @param {(signal: Signal)=>void} callback
+   * Creates a new signal context request event.
+   *
+   * @param {string} signalName - The name of the signal to request.
+   * @param {Function} callback - Function called with the Signal when found.
    */
   constructor(signalName, callback) {
     super(CONTEXT_EVENT, { bubbles: true, composed: true });
@@ -29,12 +52,33 @@ export class SignalContextRequest extends Event {
 }
 
 /**
- * Custom element: <signal-context>
- * Provides Signals created from its data-* attributes, resolves requests from descendants.
- * If a signal is not on this instance, requests bubble up to parent <signal-context>.
- * If none found, throws a clear error.
+ * A custom element that provides reactive signals to descendant elements.
+ *
+ * The `<signal-context>` element creates Signal instances from its data-* attributes
+ * and makes them available to child elements. Child elements can request signals
+ * using the requestSignal() function. Contexts can be nested, with child contexts
+ * inheriting signals from parent contexts (closest match wins).
+ *
+ * @extends HTMLElement
+ *
+ * @example
+ * // In HTML:
+ * // <signal-context data-username="alice" data-count="0">
+ * //   <my-component></my-component>
+ * // </signal-context>
+ *
+ * @example
+ * // Nested contexts - inner context overrides 'theme' for its children:
+ * // <signal-context data-theme="light" data-lang="en">
+ * //   <signal-context data-theme="dark">
+ * //     <my-component></my-component> <!-- sees theme="dark", lang="en" -->
+ * //   </signal-context>
+ * // </signal-context>
  */
 export class SignalContext extends HTMLElement {
+  /**
+   * Creates a new signal-context element.
+   */
   constructor() {
     super();
     this._signals = new Map();
@@ -42,6 +86,10 @@ export class SignalContext extends HTMLElement {
     this._observer = null;
   }
 
+  /**
+   * Called when the element is added to the DOM.
+   * Creates signals from all data-* attributes and sets up event listeners.
+   */
   connectedCallback() {
     // Validate all data-* attributes & create signals
     for (const name of dataSignalNames(this)) {
@@ -69,6 +117,10 @@ export class SignalContext extends HTMLElement {
     }
   }
 
+  /**
+   * Called when the element is removed from the DOM.
+   * Cleans up all signals and event listeners.
+   */
   disconnectedCallback() {
     this.removeEventListener(CONTEXT_EVENT, this._contextHandler);
     this._observer?.disconnect();
@@ -78,7 +130,12 @@ export class SignalContext extends HTMLElement {
   }
 
   /**
-   * Create a Signal initialized with string value, keeps dataset in sync.
+   * Creates a Signal and sets up two-way synchronization with the DOM attribute.
+   *
+   * @param {string} name - The signal name (from data-* attribute).
+   * @param {string} value - The initial value from the attribute.
+   * @returns {Signal} The created signal.
+   * @private
    */
   _createSignal(name, value) {
     const signal = new Signal(value);
@@ -90,7 +147,11 @@ export class SignalContext extends HTMLElement {
   }
 
   /**
-   * (Re)sync when attribute changes via DOM.
+   * Synchronizes the signal value when the DOM attribute changes.
+   *
+   * @param {string} name - The signal name to sync.
+   * @throws {Error} If the attribute was added dynamically (not present at creation).
+   * @private
    */
   _syncSignalFromAttr(name) {
     const value = this.dataset[name];
@@ -101,7 +162,14 @@ export class SignalContext extends HTMLElement {
   }
 
   /**
-   * Resolve context signal requests from descendants.
+   * Handles signal context requests from descendant elements.
+   *
+   * When a descendant element requests a signal, this handler checks if this
+   * context provides it. If not, the event continues bubbling to parent contexts.
+   *
+   * @param {SignalContextRequest} e - The context request event.
+   * @throws {Error} If the signal name is invalid.
+   * @private
    */
   _contextHandler(e) {
     if (!(e instanceof SignalContextRequest)) return;
@@ -115,7 +183,20 @@ export class SignalContext extends HTMLElement {
   }
 
   /**
-   * Get a Signal by name, inheriting from parent if not found here (throws if missing).
+   * Gets a signal by name from this context or any parent context.
+   *
+   * This method first checks if this context provides the signal. If not,
+   * it dispatches a request event that bubbles up to parent signal-context
+   * elements until one provides the signal.
+   *
+   * @param {string} name - The name of the signal to retrieve.
+   * @returns {Signal} The requested signal.
+   * @throws {Error} If the signal name is invalid or no context provides the signal.
+   *
+   * @example
+   * const usernameSignal = contextElement.getSignal('username');
+   * console.log(usernameSignal.value); // "alice"
+   * usernameSignal.value = "bob"; // Update the signal
    */
   getSignal(name) {
     if (typeof name !== "string" || !name)
@@ -137,11 +218,36 @@ export class SignalContext extends HTMLElement {
 customElements.define("signal-context", SignalContext);
 
 /**
- * Request a Signal by name from the nearest signal-context ancestor.
- * Throws a clear error if not found.
- * @param {Node} node
- * @param {string} signalName
- * @param {(signal: Signal)=>void} callback
+ * Requests a signal by name from the nearest signal-context ancestor.
+ *
+ * This function dispatches a SignalContextRequest event that bubbles up the DOM
+ * tree until it reaches a signal-context element that provides the requested signal.
+ * The callback is called synchronously with the Signal when found.
+ *
+ * This is the primary way for custom elements to access signals from their
+ * ancestor signal-context elements.
+ *
+ * @param {Node} node - The DOM node to dispatch the request from (usually 'this' in a custom element).
+ * @param {string} signalName - The name of the signal to request.
+ * @param {Function} callback - Function called with the Signal when found.
+ * @throws {Error} If node doesn't support dispatchEvent, signalName is invalid,
+ *                 callback is not a function, or no signal-context provides the signal.
+ *
+ * @example
+ * // In a custom element's connectedCallback:
+ * class MyComponent extends HTMLElement {
+ *   connectedCallback() {
+ *     requestSignal(this, 'username', (signal) => {
+ *       this._unsubscribe = signal.subscribe(value => {
+ *         this.textContent = `Hello, ${value}!`;
+ *       });
+ *     });
+ *   }
+ *
+ *   disconnectedCallback() {
+ *     this._unsubscribe?.();
+ *   }
+ * }
  */
 export function requestSignal(node, signalName, callback) {
   if (!node || typeof node.dispatchEvent !== "function")
