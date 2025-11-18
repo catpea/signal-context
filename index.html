@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>signal-context 2.0 demo</title>
+</head>
+<body>
+  <signal-context data-foo="0">
+    <signal-context data-baz="a">
+      <subscriber-display name="foo"></subscriber-display>
+      <subscriber-display name="baz"></subscriber-display>
+    </signal-context>
+  </signal-context>
+
+  <button id="incFoo">Increment foo</button>
+  <button id="incBaz">Increment baz</button>
+
+<script type="module">
+import "./src/signal-context.js";
+import "./src/subscriber-display.js";
+
+// Button logic for demo; students see how to drive everything through signals!
+function updateSignal(signalName, updater) {
+  /** Find the closest context that *actually* provides the signal */
+  for (const ctxEl of document.querySelectorAll("signal-context")) {
+    if (Object.prototype.hasOwnProperty.call(ctxEl.dataset, signalName)) {
+      ctxEl.getSignal(signalName).value = updater(ctxEl.getSignal(signalName).value);
+      return;
+    }
+  }
+  alert(`No signal-context with signal ${signalName}`);
+}
+
+document.getElementById("incFoo").onclick = () => updateSignal("foo", v => isNaN(+v) ? v : (+v + 1));
+document.getElementById("incBaz").onclick = () => updateSignal("baz", v =>
+  isNaN(+v) ? String.fromCharCode(String(v).charCodeAt(0) + 1) : (+v + 1)
+);
+</script>
+</body>
+</html>

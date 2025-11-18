@@ -1,0 +1,27 @@
+{
+  "name": "signal-context",
+  "version": "1.0.0",
+  "description": "A lightweight, robust protocol for passing reactive values (signals) between custom elements in the DOM, with strong support for nesting, code safety, clear errors, and ideal for learning or rapid development.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+
+  "type": "module",
+
+  "author": "catpea (https://github.com/catpea)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/catpea/signal-context.git"
+  },
+  "bugs": {
+    "url": "https://github.com/catpea/signal-context/issues"
+  },
+  "homepage": "https://catpea.github.io/signal-context",
+  "funding": {
+    "type": "github",
+    "url": "https://github.com/sponsors/catpea"
+  }
+}
